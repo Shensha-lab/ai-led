@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice LED Assistant</title>
+<style>
+:root{--bg:#dde3ea;--ink:#1d2430;--rail:#2b313c;--mute:#5d6878;--card:#f3f6f9;--acc:#0a6e8a}
+@media (prefers-color-scheme:dark){:root{--bg:#1b2029;--ink:#e6ebf2;--rail:#0f1218;--mute:#93a0b3;--card:#242b37;--acc:#5cc3de}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:560px}
+h1{font:700 26px/1.2 Georgia,serif;margin:0 0 4px}
+p.sub{margin:0 0 20px;color:var(--mute)}
+.rail{background:var(--rail);border-radius:999px;padding:14px 18px;display:flex;gap:6px;justify-content:space-between}
+.led{flex:1;aspect-ratio:1;border-radius:50%;max-width:26px;background:#000;transition:background .25s,box-shadow .25s}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-top:16px}
+#mic{width:100%;padding:18px;font-size:18px;font-weight:600;border:0;border-radius:12px;background:var(--acc);color:#fff;cursor:pointer}
+#mic.live{background:#b3261e}
+#heard{min-height:26px;margin:12px 0 0;font-size:18px}
+#reply{min-height:24px;color:var(--mute);margin:2px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+select,input,button.s{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--mute);background:var(--bg);color:var(--ink)}
+input{flex:1;min-width:0}
+button.s{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+small{color:var(--mute);display:block;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Voice LED Assistant</h1>
+<p class="sub">Bolo, strip ka rang badal jaayega.</p>
+
+<div class="rail" id="rail" aria-label="LED strip preview"></div>
+
+<div class="card">
+  <button id="mic">Bolna shuru karo</button>
+  <p id="heard" aria-live="polite"></p>
+  <p id="reply" aria-live="polite"></p>
+  <div class="row" style="margin-top:12px">
+    <select id="lang" aria-label="Language">
+      <option value="en-IN">English / Hinglish</option>
+      <option value="hi-IN">Hindi</option>
+    </select>
+    <input id="txt" placeholder="ya yahan type karo, jaise: red">
+    <button class="s" id="go">Bhejo</button>
+  </div>
+  <small>Try: "laal karo", "blue", "brightness 40", "rainbow", "relaxing", "band karo"</small>
+</div>
+
+<div class="card">
+  <div class="row">
+    <button class="s" id="ble">Bluetooth strip connect karo</button>
+    <span id="blestate" style="align-self:center;color:var(--mute)">Abhi sirf preview</span>
+  </div>
+  <small>Bluetooth wali sasti strips (ELK-BLEDOM / LEDBLE type) Chrome se seedha judti hain. iPhone/Safari par Bluetooth nahi chalega.</small>
+</div>
+</main>
+
+<script>
+const N = 24, rail = document.getElementById('rail'), leds = [];
+for (let i = 0; i < N; i++) { const d = document.createElement('div'); d.className = 'led'; rail.appendChild(d); leds.push(d); }
+
+let color = [255, 255, 255], bright = 1, on = true, fx = null, hue = 0;
+let chr = null, lastSend = 0;
+
+function out() { // final RGB after power + brightness
+  return on ? color.map(v => Math.round(v * bright)) : [0, 0, 0];
+}
+function paint(rgb) {
+  const c = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  const glow = rgb[0] + rgb[1] + rgb[2] > 0 ? `0 0 12px ${c}` : 'none';
+  leds.forEach(l => { l.style.background = c; l.style.boxShadow = glow; });
+}
+async function sendBLE(rgb) {
+  if (!chr) return;
+  const now = Date.now(); if (now - lastSend < 60) return; lastSend = now;
+  try { await chr.writeValueWithoutResponse(new Uint8Array([0x7e,0x07,0x05,0x03,rgb[0],rgb[1],rgb[2],0x10,0xef])); } catch (e) {}
+}
+function apply() { const o = out(); paint(o); sendBLE(o); }
+
+function hsv(h) { // h 0..360 -> rgb
+  const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+}
+function stopFx() { if (fx) { clearInterval(fx); fx = null; } }
+function startRainbow() {
+  stopFx(); on = true;
+  fx = setInterval(() => { hue = (hue + 4) % 360; color = hsv(hue); apply(); }, 80);
+}
+
+const COLORS = [
+  [['red','रेड','laal','lal','लाल'], [255,0,0], 'Laal'],
+  [['green','ग्रीन','hara','hare','हरा'], [0,255,0], 'Hara'],
+  [['blue','ब्लू','neela','neeli','नीला','नीली'], [0,0,255], 'Neela'],
+  [['white','व्हाइट','safed','safaid','सफेद','सफ़ेद'], [255,255,255], 'Safed'],
+  [['yellow','येलो','peela','pila','पीला'], [255,200,0], 'Peela'],
+  [['orange','ऑरेंज','narangi','नारंगी'], [255,80,0], 'Orange'],
+  [['purple','violet','बैंगनी','baingani','jamuni'], [160,0,255], 'Purple'],
+  [['pink','पिंक','gulabi','गुलाबी'], [255,20,120], 'Pink'],
+  [['cyan','सियान','aasmani','आसमानी'], [0,255,255], 'Cyan'],
+];
+const MOODS = [ // thoda "assistant" wala dimaag, bina API ke
+  [['relax','relaxing','calm','शांत','sukoon','aaram'], [255,140,40], .5, 'Relaxing warm light laga di'],
+  [['romantic','romance','रोमांटिक'], [255,20,100], .6, 'Romantic pink'],
+  [['focus','padhai','study','पढ़ाई','work'], [255,255,255], 1, 'Focus ke liye safed roshni'],
+  [['sleep','sone','so jao','सोने','night'], [255,100,20], .15, 'Neend wali halki roshni'],
+  [['ocean','sea','samundar','समंदर'], [0,120,255], .8, 'Ocean blue'],
+];
+const OFFW = ['off','band','bandh','बंद','बन्द','बन्ध'];
+const ONW = ['on','chalu','चालू','shuru','शुरू','jalao','जलाओ'];
+const FXW = ['rainbow','रेनबो','party','पार्टी','disco','डिस्को'];
+const has = (t, list) => list.some(w => t.includes(w));
+
+function handle(raw) {
+  const t = raw.toLowerCase().trim(); if (!t) return null;
+  const num = t.match(/\d+/);
+  if (num && has(t, ['bright','ब्राइट','roshni','रोशनी','dim','tez','तेज','kam','कम','%','percent'])) {
+    bright = Math.max(.03, Math.min(1, +num[0] / 100)); on = true; apply();
+    return 'Brightness ' + Math.min(100, +num[0]) + '%';
+  }
+  if (has(t, FXW)) { startRainbow(); return 'Rainbow chalu'; }
+  for (const m of MOODS) if (has(t, m[0])) { stopFx(); color = m[1]; bright = m[2]; on = true; apply(); return m[3]; }
+  for (const c of COLORS) if (has(t, c[0])) { stopFx(); color = c[1]; on = true; apply(); return c[2] + ' kar diya'; }
+  if (has(t, OFFW)) { stopFx(); on = false; apply(); return 'Band kar di'; }
+  if (has(t, ONW)) { on = true; apply(); return 'Chalu kar di'; }
+  return null;
+}
+function run(text) {
+  const r = handle(text);
+  document.getElementById('reply').textContent = r || 'Samajh nahi aaya, dobara bolo';
+  return !!r;
+}
+
+// Voice
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = document.getElementById('mic'), heard = document.getElementById('heard');
+let rec = null, active = false;
+if (!SR) { heard.textContent = 'Voice ke liye Chrome use karo. Neeche type karke bhi chala sakte ho.'; mic.disabled = true; }
+else {
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+  rec.onresult = e => {
+    const r = e.results[e.results.length - 1];
+    heard.textContent = '"' + r[0].transcript + '"';
+    if (r.isFinal) for (let i = 0; i < r.length; i++) if (run(r[i].transcript)) break;
+  };
+  rec.onerror = e => { if (e.error === 'not-allowed') { active = false; heard.textContent = 'Mic ki permission do.'; } };
+  rec.onend = () => { if (active) { try { rec.start(); } catch (e) {} } else { mic.textContent = 'Bolna shuru karo'; mic.classList.remove('live'); } };
+  mic.onclick = () => {
+    if (active) { active = false; rec.stop(); return; }
+    rec.lang = document.getElementById('lang').value; active = true;
+    try { rec.start(); } catch (e) {}
+    mic.textContent = 'Sun raha hoon... (rokne ke liye dabao)'; mic.classList.add('live');
+  };
+  document.getElementById('lang').onchange = () => { if (active) { rec.lang = document.getElementById('lang').value; rec.stop(); } };
+}
+
+document.getElementById('go').onclick = () => { const i = document.getElementById('txt'); run(i.value); i.value = ''; };
+document.getElementById('txt').onkeydown = e => { if (e.key === 'Enter') document.getElementById('go').click(); };
+
+// Bluetooth strip
+document.getElementById('ble').onclick = async () => {
+  const st = document.getElementById('blestate');
+  if (!navigator.bluetooth) { st.textContent = 'Is browser mein Bluetooth nahi hai (Android/PC Chrome use karo)'; return; }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [0xfff0, 0xffe5, 0xffd5] });
+    const srv = await dev.gatt.connect();
+    let svc; try { svc = await srv.getPrimaryService(0xfff0); chr = await svc.getCharacteristic(0xfff3); }
+    catch (e) { throw new Error('Ye strip supported protocol nahi bolti'); }
+    st.textContent = 'Judi hui: ' + (dev.name || 'strip');
+    dev.addEventListener('gattserverdisconnected', () => { chr = null; st.textContent = 'Disconnect ho gayi'; });
+    apply();
+  } catch (e) { st.textContent = e.message || 'Connect nahi hua'; }
+};
+
+apply();
+</script>
+</body>
+</html>

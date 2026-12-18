@@ -1,111 +1,248 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Snap & Live Wear Mirror</title>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice LED Assistant</title>
 <style>
+:root{--bg:#dde3ea;--ink:#1d2430;--rail:#2b313c;--mute:#5d6878;--card:#f3f6f9;--acc:#0a6e8a}
+@media (prefers-color-scheme:dark){:root{--bg:#1b2029;--ink:#e6ebf2;--rail:#0f1218;--mute:#93a0b3;--card:#242b37;--acc:#5cc3de}}
 *{box-sizing:border-box}
-body{margin:0;padding:24px;background:#080c14;color:#e5e7eb;font-family:system-ui,sans-serif}
-h1{margin:0;color:#38bdf8;font-size:26px}.sub{color:#9ca3af;font-size:13px;margin:4px 0 16px}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.pill{border:1px solid #38bdf8;color:#38bdf8;border-radius:20px;padding:8px 16px;font-size:13px;background:#0f1a2b}
-.panel{background:#0f1726;border:1px solid #1f2a3d;border-radius:14px;padding:14px}
-.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:16px}
-label.l{display:block;font-size:12px;color:#9ca3af;margin-bottom:6px}
-select,input[type=text],input[type=password]{width:100%;background:#1a2438;color:#e5e7eb;border:1px solid #2a3750;border-radius:8px;padding:10px;font-size:14px}
-button{background:#1a2438;color:#e5e7eb;border:1px solid #2a3750;border-radius:8px;padding:9px 13px;font-weight:600;cursor:pointer;font-size:13px}
-button.p{background:#38bdf8;color:#04121f;border:0}button.g{background:#22c55e;color:#04210f;border:0;width:100%;padding:13px;font-size:15px}
-button:disabled{opacity:.5;cursor:wait}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-.ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.ch b{font-size:16px}
-.tag{font-size:11px;color:#38bdf8;background:#13243a;border:1px solid #1d4468;border-radius:6px;padding:3px 9px;font-weight:700}
-.box{height:420px;border:1px dashed #2a3750;border-radius:10px;background:#04070d;display:flex;align-items:center;justify-content:center;text-align:center;color:#8b95a7;font-size:14px;padding:20px;overflow:hidden}
-.box img,.box video{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
-.fp{background:#1a2438;border:1px solid #2a3750;border-radius:8px;padding:10px;margin-top:12px}.fp span{font-size:12px;color:#38bdf8;font-weight:700;display:block;margin-bottom:6px}
-#log{background:#04070d;border:1px solid #2a3750;border-radius:8px;padding:10px;margin:12px 0;font-size:13px;height:70px;overflow:auto;white-space:pre-wrap}
-.small{font-size:12px;color:#9ca3af;margin-top:8px}
-</style></head><body>
-<div class="top"><div><h1>AI Snap & Live Wear Mirror</h1><div class="sub">Hugging Face AI + Space options + availability checker</div></div><div class="pill" id="pill">Status: Ready</div></div>
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:560px}
+h1{font:700 26px/1.2 Georgia,serif;margin:0 0 4px}
+p.sub{margin:0 0 20px;color:var(--mute)}
+.rail{background:var(--rail);border-radius:999px;padding:14px 18px;display:flex;gap:6px;justify-content:space-between}
+.led{flex:1;aspect-ratio:1;border-radius:50%;max-width:26px;background:#000;transition:background .25s,box-shadow .25s}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-top:16px}
+#mic{width:100%;padding:18px;font-size:18px;font-weight:600;border:0;border-radius:12px;background:var(--acc);color:#fff;cursor:pointer}
+#mic.live{background:#b3261e}
+#heard{min-height:26px;margin:12px 0 0;font-size:18px}
+#reply{min-height:24px;color:var(--mute);margin:2px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+select,input,button.s{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--mute);background:var(--bg);color:var(--ink)}
+input{flex:1;min-width:0}
+button.s{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+small{color:var(--mute);display:block;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Voice LED Assistant</h1>
+<p class="sub">Bolo "Hey Matrix" aur phir apna command.</p>
 
-<div class="opts panel" style="display:grid">
-  <div><label class="l">Hugging Face Space</label>
-    <select id="space">
-      <option value="auto">Auto (smart: skips busy Spaces)</option>
-      <option value="Nymbo/Virtual-Try-On">Nymbo/Virtual-Try-On</option>
-      <option value="levihsu/OOTDiffusion">levihsu/OOTDiffusion</option>
-      <option value="Kwai-Kolors/Kolors-Virtual-Try-On">Kwai-Kolors/Kolors-Virtual-Try-On</option>
-      <option value="yisol/IDM-VTON">yisol/IDM-VTON</option>
-      <option value="HumanAIGC/OutfitAnyone">HumanAIGC/OutfitAnyone</option>
-      <option value="franciszzj/Leffa">franciszzj/Leffa</option>
-      <option value="zhengchong/CatVTON">zhengchong/CatVTON</option>
-      <option value="custom">Custom Space ID...</option>
+<div class="rail" id="rail" aria-label="LED strip preview"></div>
+
+<div class="card">
+  <button id="mic">Sunna shuru karo</button>
+  <p id="heard" aria-live="polite"></p>
+  <p id="reply" aria-live="polite"></p>
+  <div class="row" style="margin-top:8px;gap:16px">
+    <label><input type="checkbox" id="wake" checked style="flex:none"> Wake word "Hey Matrix"</label>
+    <label><input type="checkbox" id="talk" checked style="flex:none"> Awaaz mein jawab</label>
+  </div>
+  <p id="state" style="color:var(--mute);margin:8px 0 0"></p>
+  <div class="row" style="margin-top:12px">
+    <select id="lang" aria-label="Language">
+      <option value="en-IN">English / Hinglish</option>
+      <option value="hi-IN">Hindi</option>
     </select>
-    <input type="text" id="custom" placeholder="owner/space-name" style="display:none;margin-top:8px">
-    <div class="row"><button id="chk1">Check Space</button><button id="chk3">Check all Spaces</button></div></div>
-  <div><label class="l">Live Wear Auto-Snap Interval</label>
-    <select id="int"><option value="10">Every 10 sec</option><option value="20" selected>Every 20 sec (Queue Friendly)</option><option value="30">Every 30 sec</option><option value="60">Every 60 sec</option></select></div>
-  <div><label class="l">HF Token (optional, helps with free GPU quota)</label>
-    <input type="password" id="tok" placeholder="hf_..."><div class="small">Stays in your browser only.</div></div>
+    <input id="txt" placeholder="ya yahan type karo, jaise: red">
+    <button class="s" id="go">Bhejo</button>
+  </div>
+  <small>Try: "Hey Matrix, laal karo", "Hey Matrix, brightness 40", "Hey Matrix, relaxing", "Hey Matrix, time kya hua", "Hey Matrix, joke sunao"</small>
 </div>
 
-<div class="cols">
-  <div class="panel"><div class="ch"><b>1. Insaan (Live Wear / Snap)</b><span class="tag">Person</span></div>
-    <div class="box" id="pbox">Camera on karein ya neeche se insaan ki photo chunein</div>
-    <div class="fp"><span>Select Person Photo (File Picker)</span><input type="file" id="pf" accept="image/*"></div>
-    <div class="row"><button class="p" id="cam">Start Camera</button><button id="snap">Snap Photo</button><button id="live">Live Wear: OFF</button></div>
-    <div class="small">Stand back so your full upper body is visible.</div></div>
-
-  <div class="panel"><div class="ch"><b>2. Saamaan (Thing to Wear)</b><span class="tag">Item</span></div>
-    <div class="box" id="ibox">Neeche se jo saamaan pehnana hai uski photo chunein</div>
-    <div class="fp"><span>Select Saamaan / Outfit Photo (File Picker)</span><input type="file" id="if" accept="image/*"></div>
-    <div class="row"><button id="clr">Clear Saamaan</button></div>
-    <input type="text" id="desc" placeholder="Description (jaise: blue cap, jacket, shirt)" style="margin-top:10px"></div>
-
-  <div class="panel"><div class="ch"><b>3. AI Result & Live Status</b><span class="tag">Output</span></div>
-    <div class="box" id="rbox">Dono photos ready karke "Wear This Thing" dabayein</div>
-    <div id="log"></div>
-    <button class="g" id="wear">Wear This Thing (AI)</button></div>
+<div class="card">
+  <div class="row">
+    <button class="s" id="ble">Bluetooth strip connect karo</button>
+    <span id="blestate" style="align-self:center;color:var(--mute)">Abhi sirf preview</span>
+  </div>
+  <small>Bluetooth wali sasti strips (ELK-BLEDOM / LEDBLE type) Chrome se seedha judti hain. iPhone/Safari par Bluetooth nahi chalega.</small>
 </div>
+</main>
 
-<script type="module">
-import {Client,handle_file} from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
-const $=i=>document.getElementById(i);
-let personBlob=null,itemBlob=null,stream=null,video=null,busy=false,liveTimer=null;
-const clients={};
-const PRESETS=["yisol/IDM-VTON","Kwai-Kolors/Kolors-Virtual-Try-On","levihsu/OOTDiffusion","HumanAIGC/OutfitAnyone","franciszzj/Leffa","zhengchong/CatVTON","Nymbo/Virtual-Try-On"];
+<script>
+const N = 24, rail = document.getElementById('rail'), leds = [];
+for (let i = 0; i < N; i++) { const d = document.createElement('div'); d.className = 'led'; rail.appendChild(d); leds.push(d); }
 
-// ---- saved settings ----
-try{const s=JSON.parse(localStorage.getItem('lw')||'{}');if(s.space)$('space').value=s.space;if(s.custom)$('custom').value=s.custom;if(s.tok)$('tok').value=s.tok;if(s.int)$('int').value=s.int;}catch(e){}
-const save=()=>{try{localStorage.setItem('lw',JSON.stringify({space:$('space').value,custom:$('custom').value,tok:$('tok').value,int:$('int').value}));}catch(e){}};
-$('space').onchange=()=>{$('custom').style.display=$('space').value==='custom'?'block':'none';save();};
-$('space').onchange();['custom','tok','int'].forEach(i=>$(i).onchange=save);
-const spaceId=()=>($('space').value==='custom'?$('custom').value.trim():$('space').value);
+let color = [255, 255, 255], bright = 1, on = true, fx = null, hue = 0;
+let chr = null, lastSend = 0;
 
-// ---- helpers ----
-const log=m=>{const l=$('log');l.textContent+=`[${new Date().toLocaleTimeString()}] ${m}\n`;l.scrollTop=l.scrollHeight;};
-const status=t=>$('pill').textContent='Status: '+t;
-const show=(box,url)=>{box.innerHTML='';const i=new Image();i.src=url;box.appendChild(i);};
+function out() { // final RGB after power + brightness
+  return on ? color.map(v => Math.round(v * bright)) : [0, 0, 0];
+}
+function paint(rgb) {
+  const c = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  const glow = rgb[0] + rgb[1] + rgb[2] > 0 ? `0 0 12px ${c}` : 'none';
+  leds.forEach(l => { l.style.background = c; l.style.boxShadow = glow; });
+}
+async function sendBLE(rgb) {
+  if (!chr) return;
+  const now = Date.now(); if (now - lastSend < 60) return; lastSend = now;
+  try { await chr.writeValueWithoutResponse(new Uint8Array([0x7e,0x07,0x05,0x03,rgb[0],rgb[1],rgb[2],0x10,0xef])); } catch (e) {}
+}
+function apply() { const o = out(); paint(o); sendBLE(o); }
 
-// ---- person / item inputs ----
-$('pf').onchange=e=>{const f=e.target.files[0];if(!f)return;stopCam();personBlob=f;show($('pbox'),URL.createObjectURL(f));};
-$('if').onchange=e=>{const f=e.target.files[0];if(!f)return;itemBlob=f;show($('ibox'),URL.createObjectURL(f));};
-$('clr').onclick=()=>{itemBlob=null;$('if').value='';$('ibox').textContent='Neeche se jo saamaan pehnana hai uski photo chunein';};
-async function startCam(){
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:720,height:960},audio:false});
-    video=document.createElement('video');video.playsInline=true;video.muted=true;video.srcObject=stream;await video.play();
-    $('pbox').innerHTML='';$('pbox').appendChild(video);$('cam').textContent='Stop Camera';}
-  catch(e){log('Camera error: '+e.message+' (needs HTTPS or localhost)');}}
-function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video=null;$('cam').textContent='Start Camera';}if(liveTimer)toggleLive(false);}
-$('cam').onclick=()=>stream?stopCam():startCam();
-function snapBlob(){return new Promise(res=>{const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;
-  c.getContext('2d').drawImage(video,0,0);c.toBlob(res,'image/jpeg',0.92);});}
-$('snap').onclick=async()=>{if(!video){log('Start the camera first.');return;}
-  personBlob=await snapBlob();const url=URL.createObjectURL(personBlob);stopCam();show($('pbox'),url);log('Photo snapped.');};
+function hsv(h) { // h 0..360 -> rgb
+  const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+}
+function stopFx() { if (fx) { clearInterval(fx); fx = null; } }
+function startRainbow() {
+  stopFx(); on = true;
+  fx = setInterval(() => { hue = (hue + 4) % 360; color = hsv(hue); apply(); }, 80);
+}
 
-// ---- space checker ----
-async function check(id){
-  try{const r=await fetch('https://huggingface.co/api/spaces/'+id);
-    if(r.status===404)return `${id}: Not found or private (404)`;
-    if(!r.ok)return `${id}: HTTP ${r.status}`;
-    const j=await r.json();const st=j.runtime?.stage||'unknown';
-    const note={RUNNING:'online ✓',SLEEPING:'sleeping (will wake on first
+const COLORS = [
+  [['red','रेड','laal','lal','लाल'], [255,0,0], 'Laal'],
+  [['green','ग्रीन','hara','hare','हरा'], [0,255,0], 'Hara'],
+  [['blue','ब्लू','neela','neeli','नीला','नीली'], [0,0,255], 'Neela'],
+  [['white','व्हाइट','safed','safaid','सफेद','सफ़ेद'], [255,255,255], 'Safed'],
+  [['yellow','येलो','peela','pila','पीला'], [255,200,0], 'Peela'],
+  [['orange','ऑरेंज','narangi','नारंगी'], [255,80,0], 'Orange'],
+  [['purple','violet','बैंगनी','baingani','jamuni'], [160,0,255], 'Purple'],
+  [['pink','पिंक','gulabi','गुलाबी'], [255,20,120], 'Pink'],
+  [['cyan','सियान','aasmani','आसमानी'], [0,255,255], 'Cyan'],
+];
+const MOODS = [ // thoda "assistant" wala dimaag, bina API ke
+  [['relax','relaxing','calm','शांत','sukoon','aaram'], [255,140,40], .5, 'Relaxing warm light laga di'],
+  [['romantic','romance','रोमांटिक'], [255,20,100], .6, 'Romantic pink'],
+  [['focus','padhai','study','पढ़ाई','work'], [255,255,255], 1, 'Focus ke liye safed roshni'],
+  [['sleep','sone','so jao','सोने','night'], [255,100,20], .15, 'Neend wali halki roshni'],
+  [['ocean','sea','samundar','समंदर'], [0,120,255], .8, 'Ocean blue'],
+];
+const OFFW = ['off','band','bandh','बंद','बन्द','बन्ध'];
+const ONW = ['on','chalu','चालू','shuru','शुरू','jalao','जलाओ'];
+const FXW = ['rainbow','रेनबो','party','पार्टी','disco','डिस्को'];
+const has = (t, list) => list.some(w => t.includes(w));
+
+function handle(raw) {
+  const t = raw.toLowerCase().trim(); if (!t) return null;
+  const num = t.match(/\d+/);
+  if (num && has(t, ['bright','ब्राइट','roshni','रोशनी','dim','tez','तेज','kam','कम','%','percent'])) {
+    bright = Math.max(.03, Math.min(1, +num[0] / 100)); on = true; apply();
+    return 'Brightness ' + Math.min(100, +num[0]) + '%';
+  }
+  if (has(t, FXW)) { startRainbow(); return 'Rainbow chalu'; }
+  for (const m of MOODS) if (has(t, m[0])) { stopFx(); color = m[1]; bright = m[2]; on = true; apply(); return m[3]; }
+  for (const c of COLORS) if (has(t, c[0])) { stopFx(); color = c[1]; on = true; apply(); return c[2] + ' kar diya'; }
+  const c = chat(t); if (c) return c;
+  if (has(t, OFFW)) { stopFx(); on = false; apply(); return 'Band kar di'; }
+  if (has(t, ONW)) { on = true; apply(); return 'Chalu kar di'; }
+  return null;
+}
+
+const JOKES = [
+  'Teacher ne pucha, sabse tez kya hai? Bachche ne kaha, WiFi ka password bhoolna.',
+  'LED ne bulb se kaha, tu garam hai, main thanda. Bulb bola, bijli ka bill tujhe dikhta nahi.',
+  'Mobile ne charger se kaha, tum bin main zero percent hoon.'
+];
+function chat(t) {
+  const d = new Date();
+  if (has(t, ['time','samay','समय','baje','बजे'])) return 'Abhi ' + d.toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'} ) + ' hue hain';
+  if (has(t, ['date','tarikh','तारीख','aaj kya din','आज कौन'])) return 'Aaj ' + d.toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long'}) + ' hai';
+  if (has(t, ['joke','chutkula','चुटकुला','mazak','मज़ाक'])) return JOKES[Math.floor(Math.random() * JOKES.length)];
+  if (has(t, ['your name','tumhara naam','तुम्हारा नाम','who are you','kaun ho','कौन हो'])) return 'Main tumhara Matrix hoon, tumhara LED assistant. Hey Matrix bolo aur kuch bhi kaho';
+  if (has(t, ['thank','shukriya','शुक्रिया','dhanyavad','धन्यवाद'])) return 'Koi baat nahi!';
+  if (has(t, ['hello','namaste','नमस्ते','how are you','kaise ho','कैसे हो'])) return 'Namaste! Bataiye, kaunsa rang lagaun?';
+  if (has(t, ['help','kya kar sakte','क्या कर सकते'])) return 'Main rang, brightness, rainbow, mood lights, time aur joke sambhal sakta hoon';
+  return null;
+}
+
+
+let speaking = false, awakeUntil = 0, wl = null;
+function say(text) {
+  document.getElementById('reply').textContent = text;
+  if (!window.speechSynthesis || !document.getElementById('talk').checked) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN';
+  speaking = true;
+  u.onend = u.onerror = () => setTimeout(() => { speaking = false; }, 500);
+  speechSynthesis.speak(u);
+}
+function run(text) { // typed input: no wake word needed
+  const r = handle(text);
+  say(r || 'Samajh nahi aaya, dobara bolo');
+}
+
+const WAKEPRE = ['hey','hay','hi','ok','okay','hello','arre','are','हे','अरे','ओके','हेलो','हैलो'];
+const WAKENAME = ['matrix','metrix','matriks','matrics','matrixs','मैट्रिक्स','मेट्रिक्स','मैट्रिक्‍स','मैट्रिक्श'];
+function stripWake(t) {
+  for (const p of WAKEPRE) for (const n of WAKENAME) {
+    const m = t.match(new RegExp(p + '\\s*' + n, 'i'));
+    if (m) return t.slice(m.index + m[0].length).replace(/^[,.\s]+/, '');
+  }
+  return null;
+}
+function setState(txt) { document.getElementById('state').textContent = txt; }
+
+function processFinal(alts) {
+  if (speaking) return;
+  const needWake = document.getElementById('wake').checked;
+  let addressed = false;
+  for (const alt of alts) {
+    let cmd = alt;
+    if (needWake) {
+      const rest = stripWake(alt.toLowerCase());
+      if (rest !== null) { addressed = true; cmd = rest; }
+      else if (Date.now() < awakeUntil) { addressed = true; }
+      else continue;
+      if (!cmd.trim()) { awakeUntil = Date.now() + 8000; setState('Jaag raha hoon...'); say('Ji, boliye'); return; }
+    } else addressed = true;
+    const r = handle(cmd);
+    if (r !== null) { awakeUntil = 0; setState(needWake ? 'Soya hua. "Hey Matrix" bolo' : ''); say(r); return; }
+  }
+  if (addressed) { awakeUntil = 0; say('Samajh nahi aaya, dobara bolo'); setState(needWake ? 'Soya hua. "Hey Matrix" bolo' : ''); }
+}
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = document.getElementById('mic'), heard = document.getElementById('heard');
+let rec = null, active = false;
+if (!SR) { heard.textContent = 'Voice ke liye Chrome use karo. Neeche type karke bhi chala sakte ho.'; mic.disabled = true; }
+else {
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+  rec.onresult = e => {
+    const r = e.results[e.results.length - 1];
+    heard.textContent = '"' + r[0].transcript + '"';
+    if (r.isFinal) processFinal(Array.from(r).map(a => a.transcript));
+  };
+  rec.onerror = e => { if (e.error === 'not-allowed') { active = false; heard.textContent = 'Mic ki permission do.'; } };
+  rec.onend = () => {
+    if (active) { try { rec.start(); } catch (e) {} }
+    else { mic.textContent = 'Sunna shuru karo'; mic.classList.remove('live'); setState(''); if (wl) { wl.release(); wl = null; } }
+  };
+  mic.onclick = () => {
+    if (active) { active = false; rec.stop(); return; }
+    rec.lang = document.getElementById('lang').value; active = true;
+    try { rec.start(); } catch (e) {}
+    mic.textContent = 'Sun raha hoon (rokne ke liye dabao)'; mic.classList.add('live');
+    setState(document.getElementById('wake').checked ? 'Soya hua. "Hey Matrix" bolo' : 'Seedha command bolo');
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; }).catch(() => {});
+  };
+  document.getElementById('lang').onchange = () => { if (active) { rec.lang = document.getElementById('lang').value; rec.stop(); } };
+}
+
+document.getElementById('go').onclick = () => { const i = document.getElementById('txt'); run(i.value); i.value = ''; };
+document.getElementById('txt').onkeydown = e => { if (e.key === 'Enter') document.getElementById('go').click(); };
+
+// Bluetooth strip
+document.getElementById('ble').onclick = async () => {
+  const st = document.getElementById('blestate');
+  if (!navigator.bluetooth) { st.textContent = 'Is browser mein Bluetooth nahi hai (Android/PC Chrome use karo)'; return; }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [0xfff0, 0xffe5, 0xffd5] });
+    const srv = await dev.gatt.connect();
+    let svc; try { svc = await srv.getPrimaryService(0xfff0); chr = await svc.getCharacteristic(0xfff3); }
+    catch (e) { throw new Error('Ye strip supported protocol nahi bolti'); }
+    st.textContent = 'Judi hui: ' + (dev.name || 'strip');
+    dev.addEventListener('gattserverdisconnected', () => { chr = null; st.textContent = 'Disconnect ho gayi'; });
+    apply();
+  } catch (e) { st.textContent = e.message || 'Connect nahi hua'; }
+};
+
+apply();
+</script>
+</body>
+</html>

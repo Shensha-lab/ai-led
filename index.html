@@ -30,14 +30,19 @@ small{color:var(--mute);display:block;margin-top:8px}
 <body>
 <main>
 <h1>Voice LED Assistant</h1>
-<p class="sub">Bolo, strip ka rang badal jaayega.</p>
+<p class="sub">Bolo "Hey Matrix" aur phir apna command.</p>
 
 <div class="rail" id="rail" aria-label="LED strip preview"></div>
 
 <div class="card">
-  <button id="mic">Bolna shuru karo</button>
+  <button id="mic">Sunna shuru karo</button>
   <p id="heard" aria-live="polite"></p>
   <p id="reply" aria-live="polite"></p>
+  <div class="row" style="margin-top:8px;gap:16px">
+    <label><input type="checkbox" id="wake" checked style="flex:none"> Wake word "Hey Matrix"</label>
+    <label><input type="checkbox" id="talk" checked style="flex:none"> Awaaz mein jawab</label>
+  </div>
+  <p id="state" style="color:var(--mute);margin:8px 0 0"></p>
   <div class="row" style="margin-top:12px">
     <select id="lang" aria-label="Language">
       <option value="en-IN">English / Hinglish</option>
@@ -46,7 +51,7 @@ small{color:var(--mute);display:block;margin-top:8px}
     <input id="txt" placeholder="ya yahan type karo, jaise: red">
     <button class="s" id="go">Bhejo</button>
   </div>
-  <small>Try: "laal karo", "blue", "brightness 40", "rainbow", "relaxing", "band karo"</small>
+  <small>Try: "Hey Matrix, laal karo", "Hey Matrix, brightness 40", "Hey Matrix, relaxing", "Hey Matrix, time kya hua", "Hey Matrix, joke sunao"</small>
 </div>
 
 <div class="card">
@@ -123,17 +128,75 @@ function handle(raw) {
   if (has(t, FXW)) { startRainbow(); return 'Rainbow chalu'; }
   for (const m of MOODS) if (has(t, m[0])) { stopFx(); color = m[1]; bright = m[2]; on = true; apply(); return m[3]; }
   for (const c of COLORS) if (has(t, c[0])) { stopFx(); color = c[1]; on = true; apply(); return c[2] + ' kar diya'; }
+  const c = chat(t); if (c) return c;
   if (has(t, OFFW)) { stopFx(); on = false; apply(); return 'Band kar di'; }
   if (has(t, ONW)) { on = true; apply(); return 'Chalu kar di'; }
   return null;
 }
-function run(text) {
-  const r = handle(text);
-  document.getElementById('reply').textContent = r || 'Samajh nahi aaya, dobara bolo';
-  return !!r;
+
+const JOKES = [
+  'Teacher ne pucha, sabse tez kya hai? Bachche ne kaha, WiFi ka password bhoolna.',
+  'LED ne bulb se kaha, tu garam hai, main thanda. Bulb bola, bijli ka bill tujhe dikhta nahi.',
+  'Mobile ne charger se kaha, tum bin main zero percent hoon.'
+];
+function chat(t) {
+  const d = new Date();
+  if (has(t, ['time','samay','समय','baje','बजे'])) return 'Abhi ' + d.toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'} ) + ' hue hain';
+  if (has(t, ['date','tarikh','तारीख','aaj kya din','आज कौन'])) return 'Aaj ' + d.toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long'}) + ' hai';
+  if (has(t, ['joke','chutkula','चुटकुला','mazak','मज़ाक'])) return JOKES[Math.floor(Math.random() * JOKES.length)];
+  if (has(t, ['your name','tumhara naam','तुम्हारा नाम','who are you','kaun ho','कौन हो'])) return 'Main tumhara Matrix hoon, tumhara LED assistant. Hey Matrix bolo aur kuch bhi kaho';
+  if (has(t, ['thank','shukriya','शुक्रिया','dhanyavad','धन्यवाद'])) return 'Koi baat nahi!';
+  if (has(t, ['hello','namaste','नमस्ते','how are you','kaise ho','कैसे हो'])) return 'Namaste! Bataiye, kaunsa rang lagaun?';
+  if (has(t, ['help','kya kar sakte','क्या कर सकते'])) return 'Main rang, brightness, rainbow, mood lights, time aur joke sambhal sakta hoon';
+  return null;
 }
 
-// Voice
+
+let speaking = false, awakeUntil = 0, wl = null;
+function say(text) {
+  document.getElementById('reply').textContent = text;
+  if (!window.speechSynthesis || !document.getElementById('talk').checked) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN';
+  speaking = true;
+  u.onend = u.onerror = () => setTimeout(() => { speaking = false; }, 500);
+  speechSynthesis.speak(u);
+}
+function run(text) { // typed input: no wake word needed
+  const r = handle(text);
+  say(r || 'Samajh nahi aaya, dobara bolo');
+}
+
+const WAKEPRE = ['hey','hay','hi','ok','okay','hello','arre','are','हे','अरे','ओके','हेलो','हैलो'];
+const WAKENAME = ['matrix','metrix','matriks','matrics','matrixs','मैट्रिक्स','मेट्रिक्स','मैट्रिक्‍स','मैट्रिक्श'];
+function stripWake(t) {
+  for (const p of WAKEPRE) for (const n of WAKENAME) {
+    const m = t.match(new RegExp(p + '\\s*' + n, 'i'));
+    if (m) return t.slice(m.index + m[0].length).replace(/^[,.\s]+/, '');
+  }
+  return null;
+}
+function setState(txt) { document.getElementById('state').textContent = txt; }
+
+function processFinal(alts) {
+  if (speaking) return;
+  const needWake = document.getElementById('wake').checked;
+  let addressed = false;
+  for (const alt of alts) {
+    let cmd = alt;
+    if (needWake) {
+      const rest = stripWake(alt.toLowerCase());
+      if (rest !== null) { addressed = true; cmd = rest; }
+      else if (Date.now() < awakeUntil) { addressed = true; }
+      else continue;
+      if (!cmd.trim()) { awakeUntil = Date.now() + 8000; setState('Jaag raha hoon...'); say('Ji, boliye'); return; }
+    } else addressed = true;
+    const r = handle(cmd);
+    if (r !== null) { awakeUntil = 0; setState(needWake ? 'Soya hua. "Hey Matrix" bolo' : ''); say(r); return; }
+  }
+  if (addressed) { awakeUntil = 0; say('Samajh nahi aaya, dobara bolo'); setState(needWake ? 'Soya hua. "Hey Matrix" bolo' : ''); }
+}
+
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const mic = document.getElementById('mic'), heard = document.getElementById('heard');
 let rec = null, active = false;
@@ -143,15 +206,20 @@ else {
   rec.onresult = e => {
     const r = e.results[e.results.length - 1];
     heard.textContent = '"' + r[0].transcript + '"';
-    if (r.isFinal) for (let i = 0; i < r.length; i++) if (run(r[i].transcript)) break;
+    if (r.isFinal) processFinal(Array.from(r).map(a => a.transcript));
   };
   rec.onerror = e => { if (e.error === 'not-allowed') { active = false; heard.textContent = 'Mic ki permission do.'; } };
-  rec.onend = () => { if (active) { try { rec.start(); } catch (e) {} } else { mic.textContent = 'Bolna shuru karo'; mic.classList.remove('live'); } };
+  rec.onend = () => {
+    if (active) { try { rec.start(); } catch (e) {} }
+    else { mic.textContent = 'Sunna shuru karo'; mic.classList.remove('live'); setState(''); if (wl) { wl.release(); wl = null; } }
+  };
   mic.onclick = () => {
     if (active) { active = false; rec.stop(); return; }
     rec.lang = document.getElementById('lang').value; active = true;
     try { rec.start(); } catch (e) {}
-    mic.textContent = 'Sun raha hoon... (rokne ke liye dabao)'; mic.classList.add('live');
+    mic.textContent = 'Sun raha hoon (rokne ke liye dabao)'; mic.classList.add('live');
+    setState(document.getElementById('wake').checked ? 'Soya hua. "Hey Matrix" bolo' : 'Seedha command bolo');
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; }).catch(() => {});
   };
   document.getElementById('lang').onchange = () => { if (active) { rec.lang = document.getElementById('lang').value; rec.stop(); } };
 }
